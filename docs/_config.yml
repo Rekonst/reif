@@ -1,3 +1,9 @@
+# Jekyll 3 (used by GitHub Pages) does not add baseurl in the {% link %} tag,
+# so pages write {{ site.baseurl }}{% link page.md %}. Drop that prefix
+# if the site ever moves to Jekyll 4, which adds baseurl itself.
+# Set explicitly so canonical links and the sitemap are right even in
+# offline builds; GitHub Pages would otherwise look it up from the repo.
+url: "https://rekonst.github.io"
 baseurl: "/reif" # the subpath of your site, e.g. /blog
 title: "Reif" # the name of your site, e.g. ACME Corp.
 tagline: Research Eiffel

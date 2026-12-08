@@ -91,22 +91,8 @@ TODO: explain more.
 
 ## Installing AutoProof
 AutoProof is a part of Reif. See the [Reif installation][install] page for
-details.
-
-## Using AutoProof online
-An online version of AutoProof is available at
-<http://autoproof.sit.org/comcom/#AutoProof>.
-
-There are several example programs available on that page.
-You can replace the text of any example with your code.
-
-Click the **Verify** button to start AutoProof on your code.
-After AutoProof verification completes, verification results
-of every feature in the class will be visible in the box under
-the Verify button.
-
-Notice that the *ACCOUNT* example does not verify. Indeed, there
-are bugs in the program. Can you fix the bugs and make all features verify?
+details. Its last section, *Running Reif*, shows how to verify a class
+from the command line.
 
 ## Writing Eiffel for AutoProof
 Writing code in Eiffel to be verified by AutoProof is not that
@@ -549,5 +535,5 @@ To continue learning about AutoProof, please go to the [AutoProof tutorial][tut]
 The tutorial provides much more detail on the topics already covered here
 and talks about advanced features of AutoProof.
 
-[tut]: {% link _tutorial/index.md %}
-[install]: {% link installation.md %}
+[tut]: {{ site.baseurl }}{% link _tutorial/index.md %}
+[install]: {{ site.baseurl }}{% link installation.md %}

@@ -9,7 +9,7 @@ Welcome to the Reif website! Reif is a research version of
 research projects such as AutoProof, AutoFix and others
 among each other and with EiffelStudio itself.
 
-Reif is being developed at the [Chair of Software Engineering](https://se.constructor.ch/)
+Reif was being developed at the [Chair of Software Engineering](https://se.constructor.ch/)
 of [Constructor Institute of Technology](https://institute.constructor.org/).
 
 Reif is a fork of
@@ -18,17 +18,17 @@ at the [Chair of Software Engineering](https://se.inf.ethz.ch/)
 at [ETH Zurich](https://ethz.ch/).
 
 ## Installation
-To install Reif check the [installation instructions]({% link installation.md %}).
+To install Reif check the [installation instructions]({{ site.baseurl }}{% link installation.md %}).
 
 By installing Reif you get all the tools developed in the project.
 
 ## AutoProof
-[AutoProof]({% link autoproof/index.md %}) is an auto-active verifier
+[AutoProof]({{ site.baseurl }}{% link autoproof/index.md %}) is an auto-active verifier
 for functional properties of the Eiffel programming language.
 It uses the [Boogie verifier](https://github.com/boogie-org/boogie) as a back-end.
 
 To get started with AutoProof take a look at the
-[AutoProof quick start guide]({% link autoproof/quick-start.md %}).
+[AutoProof quick start guide]({{ site.baseurl }}{% link autoproof/quick-start.md %}).
 
 A more systematic description of AutoProof is in the
-[AutoProof tutorial]({% link _tutorial/index.md %}).
+[AutoProof tutorial]({{ site.baseurl }}{% link _tutorial/index.md %}).

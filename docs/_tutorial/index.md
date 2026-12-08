@@ -7,7 +7,7 @@ is_index: true
 
 This tutorial provides a systematic description of how to use AutoProof.
 For a shorter introduction refer to the
-[AutoProof quick start guide]({% link autoproof/quick-start.md %}).
+[AutoProof quick start guide]({{ site.baseurl }}{% link autoproof/quick-start.md %}).
 
 The tutorial is based on the
 [March 2015 PDF version](https://se.inf.ethz.ch/research/autoproof/tutorial/downloads/tutorial.pdf)
