@@ -1,5 +1,6 @@
 ---
-layout: page
+layout: tutorial
+nav_order: 6
 title: Framing
 ---
 # Framing

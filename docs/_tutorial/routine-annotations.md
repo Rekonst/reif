@@ -1,5 +1,6 @@
 ---
-layout: page
+layout: tutorial
+nav_order: 7
 title: Routine annotations
 ---
 # Routine annotations

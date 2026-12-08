@@ -1,5 +1,6 @@
 ---
-layout: page
+layout: tutorial
+nav_order: 1
 title: Introduction
 ---
 # Introduction

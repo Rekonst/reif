@@ -9,19 +9,10 @@ title: "Reif" # the name of your site, e.g. ACME Corp.
 tagline: Research Eiffel
 
 collections:
+  # Chapter order comes from `nav_order` in each chapter's front matter
+  # (Jekyll 3 has no collection `order:` option).
   tutorial:
     output: true
-    order:
-      - 'index.md'
-      - 'introduction.md'
-      - 'verification-of-basic-properties.md'
-      - 'input-language.md'
-      - 'basic-properties.md'
-      - 'models.md'
-      - 'framing.md'
-      - 'routine-annotations.md'
-      - 'debugging-verification.md'
-      - 'hands-on-clock.md'
 
 # github-pages applies jekyll-theme-primer unless the theme is explicitly
 # disabled. The layouts in _layouts/ are the whole design.

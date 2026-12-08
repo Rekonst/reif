@@ -93,3 +93,104 @@ td {
   padding: 0.25rem 0.5rem;
   border: 1px solid #ddd;
 }
+
+/*
+  Tutorial pages. The chapter list is in the page twice: a sidebar in the
+  left margin on wide screens, a collapsed <details> list on narrow ones.
+  Exactly one of them is shown (display: none also hides the other one
+  from screen readers).
+*/
+
+.tutorial {
+  position: relative;
+  max-width: 50rem;
+  margin: 0 auto;
+}
+
+.chapter-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chapter-list li > * {
+  display: block;
+  padding: 0.25rem 0.5rem;
+}
+
+.chapter-list .chapter-index {
+  font-weight: bold;
+}
+
+.chapter-list [aria-current="page"] {
+  background: #eee;
+}
+
+.chapters-sidebar {
+  display: none;
+}
+
+.chapters-collapsed {
+  margin-bottom: 1rem;
+  border: 1px solid #ddd;
+}
+
+.chapters-collapsed > summary {
+  padding: 0.5rem;
+  cursor: pointer;
+}
+
+/*
+  Wide enough for the sidebar next to the 50rem column. The sidebar is a bit
+  narrower than the 15rem margin because a visible scrollbar takes ~15px.
+*/
+@media (min-width: 80rem) {
+  /* Spans the whole tutorial column so the list inside can stick. */
+  .chapters-sidebar {
+    display: block;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 100%;
+    box-sizing: border-box;
+    width: 14.5rem;
+    padding: 0.75rem 1rem;
+  }
+
+  /* Keep the chapter list in view while scrolling a long chapter. */
+  .chapters-sidebar > .chapter-list {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+  }
+
+  /* The list clips anything outside it, so draw focus outlines inside. */
+  .chapters-sidebar .chapter-list a:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .chapters-collapsed {
+    display: none;
+  }
+}
+
+.prev-next {
+  display: flex;
+  gap: 1rem;
+  margin: 2.5rem 0;
+}
+
+.prev-next a {
+  flex: 1;
+  font-weight: bold;
+}
+
+.prev-next span {
+  font-weight: normal;
+}
+
+.prev-next .next {
+  margin-left: auto;
+  text-align: right;
+}

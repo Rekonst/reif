@@ -1,5 +1,6 @@
 ---
-layout: page
+layout: tutorial
+nav_order: 0
 title: AutoProof tutorial
 is_index: true
 ---

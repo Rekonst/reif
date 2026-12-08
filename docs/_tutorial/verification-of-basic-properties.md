@@ -1,5 +1,6 @@
 ---
-layout: page
+layout: tutorial
+nav_order: 2
 title: Verification of basic properties
 ---
 # Verification of basic properties
