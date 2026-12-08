@@ -1,5 +1,4 @@
-url: "" # the base hostname & protocol for your site, e.g. http://example.com
-baseurl: "/reif-site" # the subpath of your site, e.g. /blog
+baseurl: "/reif" # the subpath of your site, e.g. /blog
 title: "Reif" # the name of your site, e.g. ACME Corp.
 tagline: Research Eiffel
 
@@ -18,16 +17,14 @@ collections:
       - 'debugging-verification.md'
       - 'hands-on-clock.md'
 
-theme: jekyll-theme-cicse
+plugins:
+  - jekyll-seo-tag
+  - jekyll-sitemap
 
-cicse:
-  nav_links:
-    - link: installation
-      title: Installation
-    - link: autoproof
-      title: AutoProof
-
+# Setting `exclude` replaces Jekyll's default list, so repeat the defaults we need.
 exclude:
-  - Dockerfile
-  - docker-compose.yml
+  - Gemfile
+  - Gemfile.lock
+  - vendor
+  - node_modules
   - README.md

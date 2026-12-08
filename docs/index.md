@@ -1,5 +1,6 @@
 ---
 layout: home
+title: Reif
 ---
 
 # Reif is Research Eiffel
