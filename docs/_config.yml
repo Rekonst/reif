@@ -17,6 +17,17 @@ collections:
       - 'debugging-verification.md'
       - 'hands-on-clock.md'
 
+# github-pages applies jekyll-theme-primer unless the theme is explicitly
+# disabled. The layouts in _layouts/ are the whole design.
+theme: null
+
+# Links in the site header, after "Home".
+nav:
+  - title: Installation
+    url: /installation.html
+  - title: AutoProof
+    url: /autoproof/
+
 plugins:
   - jekyll-seo-tag
   - jekyll-sitemap

@@ -1,9 +1,11 @@
-// Rouge Github theme
-// https://github.com/rouge-ruby/rouge/blob/master/lib/rouge/themes/github.rb
-// mixed with
-// https://github.com/pgcrism/google-code-prettify-eiffel/blob/master/styles/lang-eiffel.css
-// and
-// https://www.eiffel.org/theme/responsive-eiffel-org/js/google-code-prettify-eiffel/styles/lang-eiffel.css
+/*
+  Rouge Github theme
+  https://github.com/rouge-ruby/rouge/blob/master/lib/rouge/themes/github.rb
+  mixed with
+  https://github.com/pgcrism/google-code-prettify-eiffel/blob/master/styles/lang-eiffel.css
+  and
+  https://www.eiffel.org/theme/responsive-eiffel-org/js/google-code-prettify-eiffel/styles/lang-eiffel.css
+*/
 
 .highlight table td { padding: 5px; }
 .highlight table pre { margin: 0; }
@@ -94,6 +96,15 @@
 .highlight .err {
   color: #f6f8fa;
   background-color: #82071e;
+}
+/*
+  Rouge 3.30 (pinned by GitHub Pages) does not know Unicode operators
+  such as ≥, ≤ and − in Eiffel and marks them as errors. Rouge 4 marks
+  them as operators, so show them like .o above.
+*/
+.language-eiffel .highlight .err {
+  color: #0550ae;
+  background-color: transparent;
 }
 .highlight .c, .highlight .ch, .highlight .cd, .highlight .cm, .highlight .cp, .highlight .cpf, .highlight .c1, .highlight .cs {
   color: #800;

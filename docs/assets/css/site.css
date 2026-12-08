@@ -1,0 +1,95 @@
+/*
+  Site layout. Colours are left at browser defaults on purpose;
+  only neutral greys are used for borders and highlights.
+  Code colours live in highlight.css.
+*/
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  line-height: 1.6;
+}
+
+/* Header and content share one centred column, like the old theme. */
+.site-header,
+.content {
+  box-sizing: border-box;
+  max-width: 50rem;
+  margin: 0 auto;
+  padding: 0.75rem 1rem;
+}
+
+.site-header {
+  border-bottom: 1px solid #ddd;
+}
+
+.site-title {
+  font-size: 1.5rem;
+  font-weight: bold;
+  color: inherit;
+  text-decoration: none;
+}
+
+.site-title:hover,
+.site-title:focus-visible {
+  text-decoration: underline;
+}
+
+.site-header ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site-header [aria-current] {
+  font-weight: bold;
+}
+
+img {
+  max-width: 100%;
+}
+
+pre,
+code {
+  font-family: ui-monospace, monospace;
+  font-size: 0.9em;
+}
+
+/* Don't shrink the code inside a code block a second time. */
+pre code {
+  font-size: inherit;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+}
+
+pre {
+  overflow-x: auto;
+  padding: 0.75rem;
+  /* Many examples are indented with tabs; the old theme used 4 columns. */
+  tab-size: 4;
+}
+
+:not(pre) > code {
+  /* Long paths must not make the page scroll sideways on phones. */
+  overflow-wrap: anywhere;
+  padding: 0.1em 0.3em;
+  border-radius: 3px;
+  background: #f6f8fa;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid #ddd;
+}
