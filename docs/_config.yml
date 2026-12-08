@@ -4,6 +4,8 @@
 # Set explicitly so canonical links and the sitemap are right even in
 # offline builds; GitHub Pages would otherwise look it up from the repo.
 url: "https://rekonst.github.io"
+# GitHub repository of the site. Lets local builds work without a git remote.
+repository: Rekonst/reif
 baseurl: "/reif" # the subpath of your site, e.g. /blog
 title: "Reif" # the name of your site, e.g. ACME Corp.
 tagline: Research Eiffel
