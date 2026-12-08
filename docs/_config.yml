@@ -26,6 +26,7 @@ nav:
     url: /installation.html
   - title: AutoProof
     url: /autoproof/
+    collection: tutorial # its pages are also part of this section
 
 plugins:
   - jekyll-seo-tag
