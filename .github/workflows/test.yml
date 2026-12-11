@@ -49,16 +49,16 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: boogie-bin
-          key: boogie-${{ runner.os }}-v2.11.1-net6.0-debug
+          key: boogie-${{ runner.os }}-v2.11.1-net6.0-release
 
       - name: Build boogie
         if: steps.cache-boogie.outputs.cache-hit != 'true'
         run: |
           git clone --depth 1 --branch v2.11.1 https://github.com/boogie-org/boogie.git
-          dotnet build boogie/Source/Boogie.sln
+          dotnet build -c Release boogie/Source/Boogie.sln
 
           mkdir boogie-bin
-          cp -rp boogie/Source/BoogieDriver/bin/Debug/net6.0/* boogie-bin/
+          cp -rp boogie/Source/BoogieDriver/bin/Release/net6.0/* boogie-bin/
 
       # Saved explicitly: actions/cache saves only when the whole job succeeds
       - name: Save boogie cache
@@ -66,7 +66,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: boogie-bin
-          key: boogie-${{ runner.os }}-v2.11.1-net6.0-debug
+          key: boogie-${{ runner.os }}-v2.11.1-net6.0-release
 
       - name: Install boogie
         run: |
