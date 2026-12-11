@@ -1,5 +1,6 @@
 ---
-layout: page
+layout: tutorial
+nav_order: 9
 title: 'Hands-on: Clock'
 ---
 # Hands-on: Clock

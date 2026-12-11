@@ -1,5 +1,6 @@
 ---
-layout: page
+layout: tutorial
+nav_order: 2
 title: Verification of basic properties
 ---
 # Verification of basic properties
@@ -12,7 +13,8 @@ class invariant.
 We will use the *Account* example to show the basic concepts of Auto-
 Proof. The example consists of the two classes `ACCOUNT` and `ACCOUNT_TEST`.
 The first class models a bank account and the second class consists of two
-test cases that show proper and improper usage of the class. The full code
+test cases that show proper and improper usage of the class. Both classes
+are in `Src/examples/proofs/account` of the Reif source code. The full code
 of class `ACCOUNT` is shown below.
 
 ```eiffel

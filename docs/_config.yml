@@ -1,33 +1,41 @@
-url: "" # the base hostname & protocol for your site, e.g. http://example.com
-baseurl: "/reif-site" # the subpath of your site, e.g. /blog
+# Jekyll 3 (used by GitHub Pages) does not add baseurl in the {% link %} tag,
+# so pages write {{ site.baseurl }}{% link page.md %}. Drop that prefix
+# if the site ever moves to Jekyll 4, which adds baseurl itself.
+# Set explicitly so canonical links and the sitemap are right even in
+# offline builds; GitHub Pages would otherwise look it up from the repo.
+url: "https://rekonst.github.io"
+# GitHub repository of the site. Lets local builds work without a git remote.
+repository: Rekonst/reif
+baseurl: "/reif" # the subpath of your site, e.g. /blog
 title: "Reif" # the name of your site, e.g. ACME Corp.
 tagline: Research Eiffel
 
 collections:
+  # Chapter order comes from `nav_order` in each chapter's front matter
+  # (Jekyll 3 has no collection `order:` option).
   tutorial:
     output: true
-    order:
-      - 'index.md'
-      - 'introduction.md'
-      - 'verification-of-basic-properties.md'
-      - 'input-language.md'
-      - 'basic-properties.md'
-      - 'models.md'
-      - 'framing.md'
-      - 'routine-annotations.md'
-      - 'debugging-verification.md'
-      - 'hands-on-clock.md'
 
-theme: jekyll-theme-cicse
+# github-pages applies jekyll-theme-primer unless the theme is explicitly
+# disabled. The layouts in _layouts/ are the whole design.
+theme: null
 
-cicse:
-  nav_links:
-    - link: installation
-      title: Installation
-    - link: autoproof
-      title: AutoProof
+# Links in the site header, after "Home".
+nav:
+  - title: Installation
+    url: /installation.html
+  - title: AutoProof
+    url: /autoproof/
+    collection: tutorial # its pages are also part of this section
 
+plugins:
+  - jekyll-seo-tag
+  - jekyll-sitemap
+
+# Setting `exclude` replaces Jekyll's default list, so repeat the defaults we need.
 exclude:
-  - Dockerfile
-  - docker-compose.yml
+  - Gemfile
+  - Gemfile.lock
+  - vendor
+  - node_modules
   - README.md

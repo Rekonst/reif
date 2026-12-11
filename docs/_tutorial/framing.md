@@ -1,5 +1,6 @@
 ---
-layout: page
+layout: tutorial
+nav_order: 6
 title: Framing
 ---
 # Framing
@@ -45,7 +46,7 @@ This way of specifying the modifies clause is lower-level than specifying
 which model fields may change. This is also the reason we are required to
 add the ghost field `closed` in the example shown here. The `closed` field is
 a boolean flag that is `True` whenever an object is in a consistent state. (see
-[class invariants]({% link _tutorial/input-language.md %}#class-invariants) for details).
+[class invariants]({{ site.baseurl }}{% link _tutorial/input-language.md %}#class-invariants) for details).
 
 ```eiffel
 withdraw (amount: INTEGER)

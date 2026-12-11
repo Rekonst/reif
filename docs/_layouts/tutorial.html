@@ -1,0 +1,49 @@
+---
+layout: default
+---
+
+{%- comment %} A chapter without nav_order goes last, not first. {% endcomment %}
+{%- assign chapters = site.tutorial | sort: "nav_order", "last" %}
+{%- assign prev = nil %}
+{%- assign next = nil %}
+{%- for chapter in chapters %}
+  {%- if chapter.url == page.url %}
+    {%- comment %} The tutorial index (nav_order 0) is not counted as a chapter. {% endcomment %}
+    {%- assign number = forloop.index0 %}
+    {%- assign prev_index = forloop.index0 | minus: 1 %}
+    {%- unless forloop.first %}{% assign prev = chapters[prev_index] %}{% endunless %}
+    {%- unless forloop.last %}{% assign next = chapters[forloop.index] %}{% endunless %}
+  {%- endif %}
+{%- endfor %}
+
+<div class="tutorial">
+  <nav class="chapters-sidebar" aria-label="Tutorial chapters">
+    {% include tutorial-chapters.html %}
+  </nav>
+
+  <main class="content">
+    <details class="chapters-collapsed"{% if page.is_index %} open{% endif %}>
+      <summary>Tutorial chapters{% unless page.is_index %} ({{ number }} of {{ chapters.size | minus: 1 }}: {{ page.toc_title | default: page.title }}){% endunless %}</summary>
+      <nav aria-label="Tutorial chapters">
+        {% include tutorial-chapters.html %}
+      </nav>
+    </details>
+
+    {{ content }}
+
+    {%- if prev or next %}
+    <nav class="prev-next" aria-label="Previous and next chapter">
+      {%- if prev %}
+      <a class="prev" href="{{ prev.url | relative_url }}">
+        <span>← Previous page</span><br>{{ prev.title }}
+      </a>
+      {%- endif %}
+      {%- if next %}
+      <a class="next" href="{{ next.url | relative_url }}">
+        <span>Next page →</span><br>{{ next.title }}
+      </a>
+      {%- endif %}
+    </nav>
+    {%- endif %}
+  </main>
+</div>
