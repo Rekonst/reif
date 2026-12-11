@@ -44,19 +44,38 @@ jobs:
 
           echo "$ISE_EIFFEL/studio/spec/$ISE_PLATFORM/bin" >> "$GITHUB_PATH"
 
+      - name: Restore boogie cache
+        id: cache-boogie
+        uses: actions/cache/restore@v4
+        with:
+          path: boogie-bin
+          key: boogie-${{ runner.os }}-v2.11.1-net6.0-debug
+
+      - name: Build boogie
+        if: steps.cache-boogie.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch v2.11.1 https://github.com/boogie-org/boogie.git
+          dotnet build boogie/Source/Boogie.sln
+
+          mkdir boogie-bin
+          cp -rp boogie/Source/BoogieDriver/bin/Debug/net6.0/* boogie-bin/
+
+      # Saved explicitly: actions/cache saves only when the whole job succeeds
+      - name: Save boogie cache
+        if: steps.cache-boogie.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: boogie-bin
+          key: boogie-${{ runner.os }}-v2.11.1-net6.0-debug
+
       - name: Install boogie
         run: |
-          git clone https://github.com/boogie-org/boogie.git
-          cd boogie
-          git checkout v2.11.1
-          dotnet build Source/Boogie.sln
-
           mkdir $ISE_EIFFEL/studio/tools/boogie
           mkdir $ISE_EIFFEL/studio/tools/autoproof
 
           cp -rp $AP/* $ISE_EIFFEL/studio/tools/autoproof
 
-          cp -rp Source/BoogieDriver/bin/Debug/net6.0/* $ISE_EIFFEL/studio/tools/boogie/
+          cp -rp boogie-bin/* $ISE_EIFFEL/studio/tools/boogie/
           mv $ISE_EIFFEL/studio/tools/boogie/BoogieDriver $ISE_EIFFEL/studio/tools/boogie/boogie
 
       - name: Install build dependencies
