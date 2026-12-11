@@ -242,7 +242,10 @@ def run_test(path, test_name, args_prefix=[]) -> Result:
 		result = execute(args, "autoproof_output.txt")
 		if is_system_windows():
 			os.system(f"taskkill /f /im z3.exe")
-		
+		else:
+			# proc.kill() kills only ec; Boogie and z3 survive and slow down the next tests
+			os.system("pkill -KILL -x boogie; pkill -KILL -x z3")
+
 		output_file = open("autoproof_output.txt", 'r')
 		output_content = output_file.read()
 		full_output = output_content

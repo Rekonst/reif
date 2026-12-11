@@ -217,7 +217,7 @@ jobs:
             echo "<tr><td>$(basename $f)</td>" >> $OUTPUT_TABLE
             echo "::group::$(basename $f)"
 
-            rm -f EIFGENs/base-scoop-safe/Proofs/*
+            rm -f EIFGENs/base-safe-scoop/Proofs/*
 
             timestart=$(date +%s)
             timeout -sKILL 120 \
@@ -226,6 +226,10 @@ jobs:
               -autoproof $f |& tee ap.txt
             timeout_code=${PIPESTATUS[0]}
             echo "timeout_code=$timeout_code"
+
+            # timeout kills only ecb; Boogie and z3 survive and slow down the next classes
+            pkill -KILL -x boogie || true
+            pkill -KILL -x z3 || true
 
             timeend=$(date +%s)
 
