@@ -138,6 +138,39 @@ jobs:
 
           exit $res
 
+      # E2B tests run in background, in parallel with "Verify AP base":
+      # verification uses one core, the runner has four
+      - name: Start E2B tests in background
+        if: ${{ !cancelled() && steps.build-precomp.conclusion == 'success' }}
+        run: |
+          cd $AP/framework/eiffel2boogie/tests
+          (
+            # the step shell is "bash -e": a failing test run must not stop the subshell
+            set +e
+
+            date +%s > $RUNNER_TEMP/e2b_examples.start
+            python3 runtests.py \
+              --dir $(pwd)/examples \
+              --ec $AP_EXE \
+              --test-timeout 250 \
+              --ecf $(pwd)/tests.ecf > $RUNNER_TEMP/e2b_examples.txt 2>&1
+            code=$?
+            date +%s > $RUNNER_TEMP/e2b_examples.end
+            echo $code > $RUNNER_TEMP/e2b_examples.code
+
+            date +%s > $RUNNER_TEMP/e2b_legacy.start
+            python3 runtests.py \
+              --dir $(pwd)/legacy \
+              --ec $AP_EXE \
+              --test-timeout 180 \
+              --ecf $(pwd)/tests.ecf > $RUNNER_TEMP/e2b_legacy.txt 2>&1
+            code=$?
+            date +%s > $RUNNER_TEMP/e2b_legacy.end
+            echo $code > $RUNNER_TEMP/e2b_legacy.code
+          ) < /dev/null > /dev/null 2>&1 &
+          echo $! > $RUNNER_TEMP/e2b.pid
+          echo "E2B tests started in background, pid $!"
+
       - name: Verify AP base
         if: ${{ !cancelled() && steps.build-precomp.conclusion == 'success' }}
         run: |
@@ -220,16 +253,19 @@ jobs:
             rm -f EIFGENs/base-safe-scoop/Proofs/*
 
             timestart=$(date +%s)
-            timeout -sKILL 120 \
+            # Own session (sid = $!): Boogie and z3 started by ecb stay in it
+            setsid timeout -sKILL 120 \
               $AP_EXE \
               -config $base2cfg \
-              -autoproof $f |& tee ap.txt
-            timeout_code=${PIPESTATUS[0]}
+              -autoproof $f > ap.txt 2>&1 &
+            sid=$!
+            wait $sid && timeout_code=0 || timeout_code=$?
+            cat ap.txt
             echo "timeout_code=$timeout_code"
 
-            # timeout kills only ecb; Boogie and z3 survive and slow down the next classes
-            pkill -KILL -x boogie || true
-            pkill -KILL -x z3 || true
+            # timeout kills only ecb; Boogie and z3 survive and slow down the next classes.
+            # Kill only this session: E2B tests run in parallel
+            pkill -KILL -s $sid || true
 
             timeend=$(date +%s)
 
@@ -248,6 +284,8 @@ jobs:
 
               if (( is_legacy == 0 )); then
                 timeout=$(( $timeout+1 ))
+              else
+                legacy_timeout=$(( $legacy_timeout+1 ))
               fi
             else
               if grep -q "AutoProof error." ap.txt; then
@@ -257,6 +295,8 @@ jobs:
                   if (( is_legacy == 0 )); then
                     error=$(( $error+1 ))
                     echo $f >> $ERROR_FILE
+                  else
+                    legacy_error=$(( $legacy_error+1 ))
                   fi
               else
                 if grep -q "Verification failed" ap.txt; then
@@ -266,6 +306,8 @@ jobs:
                   if (( is_legacy == 0 )); then
                     failed=$(( $failed+1 ))
                     echo $f >> $FAILED_FILE
+                  else
+                    legacy_failed=$(( $legacy_failed+1 ))
                   fi
                 else
                   if grep -q "Successfully verified" ap.txt; then
@@ -275,6 +317,7 @@ jobs:
                     if (( is_legacy == 0 )); then
                       succeeded=$(( $succeeded+1 ))
                     else
+                      legacy_succeeded=$(( $legacy_succeeded+1 ))
                       echo $f >> $LEGACY_FILE
                     fi
                   else
@@ -284,6 +327,8 @@ jobs:
                     if (( is_legacy == 0 )); then
                       error=$(( $error+1 ))
                       echo $f >> $ERROR_FILE
+                    else
+                      legacy_error=$(( $legacy_error+1 ))
                     fi
                   fi
                 fi
@@ -321,14 +366,14 @@ jobs:
 
           echo "</table>" >> $OUTPUT_TABLE
 
-          echo "Total: $total, succeeded: $succeeded, failed: $failed, error: $error, timeout: $timeout"
+          echo "Total: $total, succeeded: $succeeded, failed: $failed, error: $error, timeout: $timeout (legacy: succeeded $(( legacy_succeeded+0 )), failed $(( legacy_failed+0 )), error $(( legacy_error+0 )), timeout $(( legacy_timeout+0 )))"
 
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "**Total**: $total" >> $GITHUB_STEP_SUMMARY
-          echo "* :white_check_mark: verified $succeeded" >> $GITHUB_STEP_SUMMARY
-          echo "* :x: not verified $failed" >> $GITHUB_STEP_SUMMARY
-          echo "* :alarm_clock: timed out $timeout" >> $GITHUB_STEP_SUMMARY
-          echo "* Error $error" >> $GITHUB_STEP_SUMMARY
+          echo "* :white_check_mark: verified $succeeded (+$(( legacy_succeeded+0 )) legacy)" >> $GITHUB_STEP_SUMMARY
+          echo "* :x: not verified $failed (+$(( legacy_failed+0 )) legacy)" >> $GITHUB_STEP_SUMMARY
+          echo "* :alarm_clock: timed out $timeout (+$(( legacy_timeout+0 )) legacy)" >> $GITHUB_STEP_SUMMARY
+          echo "* Error $error (+$(( legacy_error+0 )) legacy)" >> $GITHUB_STEP_SUMMARY
 
           cat $OUTPUT_TABLE >> $GITHUB_STEP_SUMMARY
 
@@ -352,16 +397,23 @@ jobs:
 
       - name: Run python tests which should pass
         if: ${{ !cancelled() && steps.build-precomp.conclusion == 'success' }}
+        timeout-minutes: 30
         run: |
-          cd $AP/framework/eiffel2boogie/tests
-          python3 runtests.py \
-            --dir $(pwd)/examples \
-            --ec $AP_EXE \
-            --test-timeout 250 \
-            --ecf $(pwd)/tests.ecf | tee tests.txt
-
-          # python is piped, so take its status from PIPESTATUS
-          res=${PIPESTATUS[0]}
+          # started in background by "Start E2B tests in background"
+          waitstart=$(date +%s)
+          pid=$(cat $RUNNER_TEMP/e2b.pid)
+          while [ ! -f $RUNNER_TEMP/e2b_examples.code ]; do
+            # fail fast if the background process was killed (e.g. at the end of its step)
+            if ! kill -0 $pid 2>/dev/null && [ ! -f $RUNNER_TEMP/e2b_examples.code ]; then
+              echo "::error::E2B background process $pid is gone without a result"
+              exit 1
+            fi
+            sleep 5
+          done
+          echo "E2B examples: ran $(( $(cat $RUNNER_TEMP/e2b_examples.end) - $(cat $RUNNER_TEMP/e2b_examples.start) ))s, this step waited $(( $(date +%s) - waitstart ))s"
+          cp $RUNNER_TEMP/e2b_examples.txt tests.txt
+          cat tests.txt
+          res=$(cat $RUNNER_TEMP/e2b_examples.code)
 
           echo "# E2B Tests which should pass" >> $GITHUB_STEP_SUMMARY
           tail -n 1 tests.txt >> $GITHUB_STEP_SUMMARY
@@ -375,16 +427,23 @@ jobs:
 
       - name: Run ignored legacy python tests, none should pass
         if: ${{ !cancelled() && steps.build-precomp.conclusion == 'success' }}
+        timeout-minutes: 30
         run: |
-          cd $AP/framework/eiffel2boogie/tests
-          python3 runtests.py \
-            --dir $(pwd)/legacy \
-            --ec $AP_EXE \
-            --test-timeout 180 \
-            --ecf $(pwd)/tests.ecf | tee tests.txt
-
-          # python is piped, so take its status from PIPESTATUS
-          res=${PIPESTATUS[0]}
+          # started in background by "Start E2B tests in background"
+          waitstart=$(date +%s)
+          pid=$(cat $RUNNER_TEMP/e2b.pid)
+          while [ ! -f $RUNNER_TEMP/e2b_legacy.code ]; do
+            # fail fast if the background process was killed (e.g. at the end of its step)
+            if ! kill -0 $pid 2>/dev/null && [ ! -f $RUNNER_TEMP/e2b_legacy.code ]; then
+              echo "::error::E2B background process $pid is gone without a result"
+              exit 1
+            fi
+            sleep 5
+          done
+          echo "E2B legacy: ran $(( $(cat $RUNNER_TEMP/e2b_legacy.end) - $(cat $RUNNER_TEMP/e2b_legacy.start) ))s, this step waited $(( $(date +%s) - waitstart ))s"
+          cp $RUNNER_TEMP/e2b_legacy.txt tests.txt
+          cat tests.txt
+          res=$(cat $RUNNER_TEMP/e2b_legacy.code)
 
           echo "# E2B LEGACY Tests which should fail" >> $GITHUB_STEP_SUMMARY
           tail -n 1 tests.txt >> $GITHUB_STEP_SUMMARY

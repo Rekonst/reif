@@ -106,7 +106,10 @@ def execute(program, output_file = None):
 		pipe = open(output_file, 'a')
 	else:
 		pipe = output_file
-	proc = subprocess.Popen(program, stdin=pipe, stdout=pipe, stderr=pipe)
+	# Own session: Boogie and z3 started by ec stay in it, so they can be killed
+	# without touching processes of tests running in parallel
+	new_session = not is_system_windows()
+	proc = subprocess.Popen(program, stdin=pipe, stdout=pipe, stderr=pipe, start_new_session=new_session)
 	timeout = False
 	try:
 		proc.communicate(timeout=test_timeout)
@@ -115,6 +118,9 @@ def execute(program, output_file = None):
 		proc.communicate() # finish communication
 		pipe.write('Killed by test timeout\n')
 		timeout = True
+	if new_session:
+		# proc.kill() kills only ec; Boogie and z3 survive and slow down the next tests
+		subprocess.run(["pkill", "-KILL", "-s", str(proc.pid)])
 
 	if isinstance(output_file, str):
 		pipe.close()
@@ -242,9 +248,6 @@ def run_test(path, test_name, args_prefix=[]) -> Result:
 		result = execute(args, "autoproof_output.txt")
 		if is_system_windows():
 			os.system(f"taskkill /f /im z3.exe")
-		else:
-			# proc.kill() kills only ec; Boogie and z3 survive and slow down the next tests
-			os.system("pkill -KILL -x boogie; pkill -KILL -x z3")
 
 		output_file = open("autoproof_output.txt", 'r')
 		output_content = output_file.read()
