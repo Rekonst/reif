@@ -5,8 +5,8 @@
 */
 
 :root {
-  --frost-band: #1d4a63;   /* header band; also in the icons and the theme-color meta tag */
-  --frost-deep: #0f3349;   /* headings */
+  --frost-band: #1d4a63;   /* header band; also apple-touch-icon.png and the theme-color meta tag */
+  --frost-deep: #0f3349;   /* headings; also the snowflake in favicon.svg */
   --link:       #0550ae;   /* links; the same blue appears in highlight.css */
   --visited: #6b3fa0;      /* visited links, purple as usual */
   --frost-pale: #dce9f1;   /* current chapter */
