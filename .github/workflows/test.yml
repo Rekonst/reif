@@ -118,25 +118,12 @@ jobs:
 
       - name: Run tests using AutoTest
         if: ${{ !cancelled() && steps.build-precomp.conclusion == 'success' }}
-        timeout-minutes: 10
         run: |
           # Avoid directory creation race condition by creating the dir manually
           # here (before running tests)
           mkdir -p EIFGENs/batch/Testing/execution/ap_test_examples_executions
 
-          ec -config $EXT/autoproof/autoproof.ecf -target batch -batch -tests |& tee test_out.txt
-
-          # check that actually nothing fails
-          grep -q "0 failing, 0 unresolved" test_out.txt
-          res=$?
-
-          echo "# EC -tests" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-          cat test_out.txt >> $GITHUB_STEP_SUMMARY
-          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-
-          exit $res
+          .github/scripts/run_autotest.sh ec -config $EXT/autoproof/autoproof.ecf -target batch -batch -tests
 
       # E2B tests run in background, in parallel with "Verify AP base":
       # verification uses one core, the runner has four
