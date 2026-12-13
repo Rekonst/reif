@@ -9,6 +9,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # ec treats a class as modified when its file mtime differs from the one
+      # stored in EIFGENs (equality, not "newer"), and checkout sets all mtimes
+      # to "now". So set mtime := f(git blob hash): same content -> same mtime
+      # in every run, changed content -> different mtime. The dates are not
+      # chronological, so this is fine for ec but NOT for make-based caches.
+      # 7 hex digits keep the value below 2^31 (ec stores dates as INTEGER_32).
+      - name: Set mtimes from file content hashes
+        run: |
+          git ls-files -s -z | python3 -c '
+          import os, sys
+          for rec in sys.stdin.buffer.read().split(b"\0"):
+              if not rec: continue
+              meta, path = rec.split(b"\t", 1)
+              t = 1_000_000_000 + int(meta.split()[1][:7], 16)
+              try: os.utime(path, (t, t), follow_symlinks=False)
+              except FileNotFoundError: pass
+          '
+
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '6'
@@ -103,6 +121,15 @@ jobs:
           cd research
           ./compile_c.sh
 
+      - name: Restore EIFGENs cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            EIFGENs
+            research/extension/autoproof/test/precomp/EIFGENs
+          key: eifgens-${{ runner.os }}-es24.05-${{ github.run_id }}
+          restore-keys: eifgens-${{ runner.os }}-es24.05-
+
       - name: Build EVE ec
         id: build
         run: |
@@ -115,6 +142,16 @@ jobs:
           cd $AP/test/precomp
           $AP_EXE -config test_precomp.ecf -precompile -c_compile
           $AP_EXE -config test_precomp-safe.ecf -precompile -c_compile
+
+      # Saved before tests: AutoTest writes into EIFGENs/batch/Testing
+      - name: Save EIFGENs cache
+        if: ${{ !cancelled() && steps.build-precomp.conclusion == 'success' }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            EIFGENs
+            research/extension/autoproof/test/precomp/EIFGENs
+          key: eifgens-${{ runner.os }}-es24.05-${{ github.run_id }}
 
       - name: Run tests using AutoTest
         if: ${{ !cancelled() && steps.build-precomp.conclusion == 'success' }}
