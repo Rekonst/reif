@@ -232,32 +232,13 @@ jobs:
           echo $! > $RUNNER_TEMP/e2b.pid
           echo "E2B tests started in background, pid $!"
 
-      # Projects in which the workers of "Verify AP base" compile the base library:
-      # cached so that this compilation is incremental (see "Set mtimes ...")
-      - name: Restore base2test cache
-        if: ${{ !cancelled() && steps.build-precomp.conclusion == 'success' }}
-        uses: actions/cache/restore@v4
-        with:
-          path: base2test_*/EIFGENs
-          key: base2test-${{ runner.os }}-es24.05-${{ github.run_id }}
-          restore-keys: base2test-${{ runner.os }}-es24.05-
-
       - name: Verify AP base
-        id: verify-base
         if: ${{ !cancelled() && steps.build-precomp.conclusion == 'success' }}
         run: |
           python3 .github/scripts/verify_ap_base.py \
             --ec $AP_EXE \
             --config $AP/library/base/base-scoop-safe.ecf \
             --workers 2
-
-      # Saved also when verification fails: the compiled projects are still useful
-      - name: Save base2test cache
-        if: ${{ !cancelled() && steps.verify-base.outcome != 'skipped' }}
-        uses: actions/cache/save@v4
-        with:
-          path: base2test_*/EIFGENs
-          key: base2test-${{ runner.os }}-es24.05-${{ github.run_id }}
 
       - name: Run python tests which should pass
         if: ${{ !cancelled() && steps.build-precomp.conclusion == 'success' }}
