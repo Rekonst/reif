@@ -13,11 +13,12 @@ jobs:
       # stored in EIFGENs (equality, not "newer"), and checkout sets all mtimes
       # to "now". So set mtime := f(git blob hash): same content -> same mtime
       # in every run, changed content -> different mtime. The dates are not
-      # chronological, so this is fine for ec but NOT for make-based caches.
+      # chronological, so only .e/.ecf files get them: make (Src/C, Clib) would
+      # see e.g. Jmakefile newer than Makefile.SH and fail.
       # 7 hex digits keep the value below 2^31 (ec stores dates as INTEGER_32).
-      - name: Set mtimes from file content hashes
+      - name: Set mtimes of Eiffel sources from file content hashes
         run: |
-          git ls-files -s -z | python3 -c '
+          git ls-files -s -z -- '*.e' '*.ecf' | python3 -c '
           import os, sys
           for rec in sys.stdin.buffer.read().split(b"\0"):
               if not rec: continue
@@ -121,6 +122,18 @@ jobs:
           cd research
           ./compile_c.sh
 
+          # compile_c.sh exits with 0 even when quick_configure fails, and ec then
+          # fails to link ecb without a clear error: check the libraries ec links with
+          missing=0
+          for lib in bench/lib{,mt,mtw,w}compiler.a ipc/ewb/lib{,mt,mtw,w}ewb.a \
+                     ipc/shared/lib{,mt}ipc.a platform/libplatform.a; do
+            if [ ! -f "$EIFFEL_SRC/C/$lib" ]; then
+              echo "::error title=Compile C code::$EIFFEL_SRC/C/$lib was not built"
+              missing=1
+            fi
+          done
+          exit $missing
+
       - name: Restore EIFGENs cache
         uses: actions/cache/restore@v4
         with:
@@ -160,7 +173,7 @@ jobs:
           # here (before running tests)
           mkdir -p EIFGENs/batch/Testing/execution/ap_test_examples_executions
 
-          .github/scripts/run_autotest.sh ec -config $EXT/autoproof/autoproof.ecf -target batch -batch -tests
+          .github/scripts/run_autotest.sh ec -config $EXT/autoproof/autoproof.ecf -target batch
 
       # E2B tests run in background, in parallel with "Verify AP base":
       # verification uses one core, the runner has four
