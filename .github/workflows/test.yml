@@ -117,10 +117,27 @@ jobs:
           z3 -version
           echo "Using z3 version: $(z3 -version)" >> $GITHUB_STEP_SUMMARY
 
+      # The C build depends only on these sources: on a hit its outputs are unpacked
+      # instead (exact key only: make would trust stale objects of a partial match)
+      - name: Restore C build cache
+        id: cache-c
+        uses: actions/cache/restore@v4
+        with:
+          path: c-build.tar
+          key: c-build-${{ runner.os }}-es24.05-${{ hashFiles('research/compile_c.sh', 'Src/C/**', 'Src/C_library/**', 'Src/library/cURL/Clib/**', 'Src/library/net/Clib/**', 'Src/library/vision2/Clib/**', 'Src/library/mysql/Clib/**', 'Src/framework/dotnet/il_emitter/Clib/**', 'Src/framework/auto_test/Clib/**') }}
+
       - name: Compile C code
         run: |
-          cd research
-          ./compile_c.sh
+          # directories compile_c.sh writes to
+          dirs="Src/C Src/C_library Src/library/cURL Src/library/net Src/library/vision2
+                Src/library/mysql Src/framework/dotnet/il_emitter Src/framework/auto_test"
+          if [ -f c-build.tar ]; then
+            tar -xf c-build.tar
+          else
+            (cd research && ./compile_c.sh)
+            # on a fresh checkout all untracked files there are outputs of compile_c.sh
+            git ls-files -o -z -- $dirs | tar --null -T - -cf c-build.tar
+          fi
 
           # compile_c.sh exits with 0 even when quick_configure fails, and ec then
           # fails to link ecb without a clear error: check the libraries ec links with
@@ -133,6 +150,13 @@ jobs:
             fi
           done
           exit $missing
+
+      - name: Save C build cache
+        if: steps.cache-c.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: c-build.tar
+          key: ${{ steps.cache-c.outputs.cache-primary-key }}
 
       - name: Restore EIFGENs cache
         uses: actions/cache/restore@v4
@@ -208,13 +232,32 @@ jobs:
           echo $! > $RUNNER_TEMP/e2b.pid
           echo "E2B tests started in background, pid $!"
 
+      # Projects in which the workers of "Verify AP base" compile the base library:
+      # cached so that this compilation is incremental (see "Set mtimes ...")
+      - name: Restore base2test cache
+        if: ${{ !cancelled() && steps.build-precomp.conclusion == 'success' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: base2test_*/EIFGENs
+          key: base2test-${{ runner.os }}-es24.05-${{ github.run_id }}
+          restore-keys: base2test-${{ runner.os }}-es24.05-
+
       - name: Verify AP base
+        id: verify-base
         if: ${{ !cancelled() && steps.build-precomp.conclusion == 'success' }}
         run: |
           python3 .github/scripts/verify_ap_base.py \
             --ec $AP_EXE \
             --config $AP/library/base/base-scoop-safe.ecf \
             --workers 2
+
+      # Saved also when verification fails: the compiled projects are still useful
+      - name: Save base2test cache
+        if: ${{ !cancelled() && steps.verify-base.outcome != 'skipped' }}
+        uses: actions/cache/save@v4
+        with:
+          path: base2test_*/EIFGENs
+          key: base2test-${{ runner.os }}-es24.05-${{ github.run_id }}
 
       - name: Run python tests which should pass
         if: ${{ !cancelled() && steps.build-precomp.conclusion == 'success' }}
