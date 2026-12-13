@@ -74,10 +74,12 @@ feature {NONE} -- Initialize
 			end
 
 				-- raw value of Void is stored in the ce mapping
-			translation_map [ce.initial_name_to_raw ["Void"]] := "Void"
+			if attached ce.initial_name_to_raw ["Void"] as void_raw then
+				translation_map [void_raw] := "Void"
+			end
 			-- always translate Current as Current
-			if name_val ["Current"].count = 1 then
-				translation_map [name_val ["Current"].first] := "Current"
+			if attached name_val ["Current"] as current_raw and then current_raw.count = 1 then
+				translation_map [current_raw.first] := "Current"
 			end
 		end
 
@@ -132,9 +134,11 @@ feature -- Status report
 			if fid = Void then
 					-- We could not find the exact (type, field) pair,
 					-- so let's try to find this field in any other type
-				across ce.functions ["FieldId"] as case until fid /= Void loop
-					if case.args [1].same_string (record_field_id) then
-						fid := case.res
+				if attached ce.functions ["FieldId"] as field_ids then
+					across field_ids as case until fid /= Void loop
+						if case.args [1].same_string (record_field_id) then
+							fid := case.res
+						end
 					end
 				end
 			end

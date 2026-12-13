@@ -14,6 +14,8 @@ Successfully verified.
 A_LOOPS.loop_variant_bad1
 Verification failed.
 
+Line: 64. Integer variant component at position 1 may be negative.
+--------------------------------------
 Line: 64. Variant may not decrease at this recursive call / the end of this loop body.
 ======================================
 A_LOOPS.loop_variant_bad2
