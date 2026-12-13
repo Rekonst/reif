@@ -6,6 +6,9 @@ so classes are verified by several workers in parallel. Each worker has its own 
 directory and takes classes from a shared queue. Results are reported in the original
 class order: the log, the GitHub step summary and the exit code.
 
+Legacy classes get a shorter timeout: a timeout is enough to show they do not verify.
+Slow classes are queued first, so that no worker is left alone with a long class at the end.
+
 Exit code is 1 if a non-legacy class failed or had an error, or if a legacy class verified
 (then it should be removed from LEGACY).
 """
@@ -30,6 +33,16 @@ LEGACY = {
     "fibonacci.e", "primes.e", "simple_array.e", "simple_list.e", "std_files.e",
     "v_special.e", "v_string.e", "mml_map.e", "mml_pair.e", "mml_relation.e",
     "mml_sequence.e",
+}
+
+# Approximate verification time in seconds (CI run on 4 vCPU), used to queue slow classes
+# first. Classes not listed are fast and keep alphabetical order.
+EXPECTED_SECONDS = {
+    "v_hash_table_iterator.e": 120, "v_linked_list.e": 120, "v_hash_table.e": 120,
+    "v_doubly_linked_list.e": 114, "v_hash_set_iterator.e": 63, "v_arrayed_list.e": 52,
+    "v_set.e": 42, "v_linked_list_iterator.e": 41, "v_doubly_linked_list_iterator.e": 39,
+    "v_array.e": 35, "v_hash_set.e": 31, "v_arrayed_list_iterator.e": 28,
+    "v_linked_queue_iterator.e": 25, "v_linked_stack_iterator.e": 24,
 }
 
 SUCCEEDED, FAILED, ERROR, TIMEOUT, EXECUTION_ERROR = (
@@ -120,8 +133,9 @@ def worker(number, args, classes, results):
         for f in proofs.glob("*"):
             f.unlink()
         start = time.monotonic()
+        timeout = args.legacy_timeout if path.name in LEGACY else args.timeout
         timed_out = run_in_own_session(ec + ["-autoproof", str(path)], project, ap_file,
-                                       args.timeout)
+                                       timeout)
         seconds = round(time.monotonic() - start)
         ap_output = read_text(ap_file)
         results[index] = Result(path, classify(timed_out, ap_output), seconds, number,
@@ -140,12 +154,18 @@ def main():
     parser.add_argument("--config", required=True, help="ECF of the base library")
     parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--timeout", type=int, default=120, help="seconds per class")
+    parser.add_argument("--legacy-timeout", type=int, default=30,
+                        help="seconds per legacy class")
     args = parser.parse_args()
 
     base_dir = Path(args.config).resolve().parent
     paths = sorted(base_dir.rglob("*.e"))
+    def expected_seconds(path):
+        timeout = args.legacy_timeout if path.name in LEGACY else args.timeout
+        return min(EXPECTED_SECONDS.get(path.name, 0), timeout)
+
     classes = queue.Queue()
-    for item in enumerate(paths):
+    for item in sorted(enumerate(paths), key=lambda item: -expected_seconds(item[1])):
         classes.put(item)
     results = [None] * len(paths)
 

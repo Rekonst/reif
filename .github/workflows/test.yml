@@ -149,7 +149,7 @@ jobs:
             python3 runtests.py \
               --dir $(pwd)/legacy \
               --ec $AP_EXE \
-              --test-timeout 180 \
+              --test-timeout 60 \
               --ecf $(pwd)/tests.ecf > $RUNNER_TEMP/e2b_legacy.txt 2>&1
             code=$?
             date +%s > $RUNNER_TEMP/e2b_legacy.end
