@@ -238,14 +238,13 @@ feature -- Colleted data
 
 	apply_function (name: READABLE_STRING_GENERAL; args: LIST [READABLE_STRING_GENERAL]): READABLE_STRING_32
 			-- Return raw result of function by raw `args`.
-		local
-			cases: like functions.item
 		do
-			cases := functions [name]
-			across cases as c until Result /= Void loop
-				if c.args.count = args.count
-					and then ∀ i: 1 |..| c.args.count ¦ c.args [i].same_string (args [i]) then
-					Result := c.res
+			if attached functions [name] as cases then
+				across cases as c until Result /= Void loop
+					if c.args.count = args.count
+						and then ∀ i: 1 |..| c.args.count ¦ c.args [i].same_string (args [i]) then
+						Result := c.res
+					end
 				end
 			end
 		end
