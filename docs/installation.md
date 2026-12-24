@@ -64,19 +64,19 @@ After installing the dependencies you are ready to compile Reif.
 
 ### Getting the Reif source code
 The full source code of Reif is available in
-[the Reif repository](https://github.com/CI-CSE/reif).
+[the Reif repository](https://github.com/Rekonst/reif).
 
 Note that the default branch name is `research`,
 not `master` (which is the normal EiffelStudio code).
 
 To download the code using git:
 ```bash
-git clone git@github.com:CI-CSE/reif.git
+git clone https://github.com/Rekonst/reif.git
 ```
 
 ### Setting environment variables
 Several tools in Reif depend on the `$AP` environment variable. It must
-be set to the `research/extensions/autoproof` folder in the Reif source code.
+be set to the `research/extension/autoproof` folder in the Reif source code.
 
 ```bash
 export AP=~/reif/research/extension/autoproof
@@ -112,7 +112,7 @@ using the command line version.
 
 For example, we can compile the release (finalized) version with GUI:
 ```bash
-ec -config reif/research/autoproof/autoproof.ecf -target bench -finalize -c_compile -batch
+ec -config reif/research/extension/autoproof/autoproof.ecf -target bench -finalize -c_compile -batch
 ```
 
 ### Running Reif

@@ -1,5 +1,6 @@
 ---
-layout: page
+layout: tutorial
+nav_order: 4
 title: Basic properties
 ---
 # Basic properties

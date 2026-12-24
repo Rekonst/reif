@@ -1,0 +1,17 @@
+{%- comment -%}
+  List of tutorial chapters. Used twice by the tutorial layout: as a sidebar
+  on wide screens and as a collapsed list on narrow ones (CSS shows one).
+  Expects `chapters` (sorted by nav_order) to be assigned by the caller.
+{%- endcomment -%}
+<ol class="chapter-list">
+  {%- for chapter in chapters %}
+  {%- assign title = chapter.toc_title | default: chapter.title %}
+  <li{% if chapter.is_index %} class="chapter-index"{% endif %}>
+    {%- if chapter.url == page.url -%}
+    <span aria-current="page">{{ title }}</span>
+    {%- else -%}
+    <a href="{{ chapter.url | relative_url }}">{{ title }}</a>
+    {%- endif -%}
+  </li>
+  {%- endfor %}
+</ol>

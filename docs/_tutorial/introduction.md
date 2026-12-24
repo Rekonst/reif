@@ -1,5 +1,6 @@
 ---
-layout: page
+layout: tutorial
+nav_order: 1
 title: Introduction
 ---
 # Introduction
@@ -16,8 +17,5 @@ section to explain some of the concepts behind AutoProof and how they
 are used to verify programs. Each section also has hands-on exercises with
 verification tasks for one or more programs.
 
-The old online version of AutoProof is available at the
-[MIT Comcom instance](http://comcom.csail.mit.edu/comcom/#AutoProof).
-
-AutoProof can be installed locally as part of the Reif suite. See the
-[Reif installation page]({% link installation.md %}) for the instructions.
+AutoProof is installed as part of the Reif suite. See the
+[Reif installation page]({{ site.baseurl }}{% link installation.md %}) for the instructions.

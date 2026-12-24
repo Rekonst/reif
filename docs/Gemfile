@@ -1,5 +1,9 @@
-source 'https://rubygems.org'
+source "https://rubygems.org"
 
-gem "jekyll-theme-cicse",
-  git: 'https://github.com/CI-CSE/ci-cse.github.io',
-  glob: 'jekyll-theme-cicse/*.gemspec'
+# Same Jekyll version and plugins that GitHub Pages uses to build the site.
+gem "github-pages", group: :jekyll_plugins
+
+group :development do
+  # Needed by `jekyll serve` on Ruby 3+.
+  gem "webrick"
+end

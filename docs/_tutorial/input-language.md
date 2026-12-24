@@ -1,5 +1,6 @@
 ---
-layout: page
+layout: tutorial
+nav_order: 3
 title: Input language
 ---
 ### Input Language

@@ -1,0 +1,282 @@
+/*
+  Site layout. Code colours live in highlight.css.
+
+  Colours: hoarfrost ("Reif" in German).
+*/
+
+:root {
+  --frost-band: #1d4a63;   /* header band; also apple-touch-icon.png and the theme-color meta tag */
+  --frost-deep: #0f3349;   /* headings; also the snowflake in favicon.svg */
+  --link:       #0550ae;   /* links; the same blue appears in highlight.css */
+  --visited: #6b3fa0;      /* visited links, purple as usual */
+  --frost-pale: #dce9f1;   /* current chapter */
+  --frost-line: #a9c4d6;   /* borders */
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  line-height: 1.6;
+  color: #161e22;
+  background: #fff;
+}
+
+a {
+  color: var(--link);
+}
+
+a:visited {
+  color: var(--visited);
+}
+
+/* Header and content share one centred column, like the old theme. */
+.site-header,
+.content {
+  box-sizing: border-box;
+  max-width: 50rem;
+  margin: 0 auto;
+  padding: 0.75rem 1rem;
+}
+
+/*
+  The header band spans the full width; its padding keeps the text in the
+  same 48rem column as the content (50rem minus 1rem padding each side).
+*/
+.site-header {
+  max-width: none;
+  padding-inline: max(1rem, calc((100% - 48rem) / 2));
+  background: var(--frost-band);
+  /* The logo sits left of both the title and the nav. */
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 0.875rem;
+}
+
+/* A mouse shortcut to the home page; the title link serves keyboards. */
+.site-logo {
+  grid-row: 1 / 3;
+  line-height: 0;
+}
+
+/* On very small screens the logo would make the title wrap. */
+@media (max-width: 27rem) {
+  .site-header {
+    display: block;
+  }
+
+  .site-logo {
+    display: none;
+  }
+}
+
+.site-header a {
+  color: #fff;
+}
+
+/* Browser default focus rings are hard to see on the dark band. */
+.site-header a:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* High-contrast modes drop the band's background; keep an edge there. */
+@media (forced-colors: active) {
+  .site-header {
+    border-bottom: 1px solid CanvasText;
+  }
+}
+
+.site-title {
+  /* Don't stretch across the grid column; keep link and outline to the text. */
+  justify-self: start;
+  font-size: 1.5rem;
+  font-weight: bold;
+  text-decoration: none;
+}
+
+.site-title:hover,
+.site-title:focus-visible {
+  text-decoration: underline;
+}
+
+.site-header ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site-header [aria-current] {
+  font-weight: bold;
+}
+
+img {
+  max-width: 100%;
+}
+
+pre,
+code {
+  font-family: ui-monospace, monospace;
+  font-size: 0.9em;
+}
+
+/* Don't shrink the code inside a code block a second time. */
+pre code {
+  font-size: inherit;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  line-height: 1.25;
+  color: var(--frost-deep);
+}
+
+pre {
+  overflow-x: auto;
+  padding: 0.75rem;
+  /* Many examples are indented with tabs; the old theme used 4 columns. */
+  tab-size: 4;
+}
+
+:not(pre) > code {
+  /* Long paths must not make the page scroll sideways on phones. */
+  overflow-wrap: anywhere;
+  padding: 0.1em 0.3em;
+  border-radius: 3px;
+  background: #f6f8fa;
+}
+
+/*
+  Code in headings is styled by the heading, not as an inline chip.
+  Must come after the rule above, which has the same specificity.
+*/
+:is(h1, h2, h3, h4, h5, h6) > code {
+  padding: 0;
+  background: none;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--frost-line);
+}
+
+/*
+  Tutorial pages. The chapter list is in the page twice: a sidebar in the
+  left margin on wide screens, a collapsed <details> list on narrow ones.
+  Exactly one of them is shown (display: none also hides the other one
+  from screen readers).
+*/
+
+.tutorial {
+  position: relative;
+  max-width: 50rem;
+  margin: 0 auto;
+}
+
+.chapter-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chapter-list li > * {
+  display: block;
+  padding: 0.25rem 0.5rem;
+}
+
+.chapter-list .chapter-index {
+  font-weight: bold;
+}
+
+.chapter-list [aria-current="page"] {
+  background: var(--frost-pale);
+}
+
+/* High-contrast modes drop the background; mark the current chapter there. */
+@media (forced-colors: active) {
+  .chapter-list [aria-current="page"] {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+}
+
+.chapters-sidebar {
+  display: none;
+}
+
+.chapters-collapsed {
+  margin-bottom: 1rem;
+  border: 1px solid var(--frost-line);
+}
+
+.chapters-collapsed > summary {
+  padding: 0.5rem;
+  cursor: pointer;
+}
+
+/*
+  Wide enough for the sidebar next to the 50rem column. The sidebar is a bit
+  narrower than the 15rem margin because a visible scrollbar takes ~15px.
+*/
+@media (min-width: 80rem) {
+  /* Spans the whole tutorial column so the list inside can stick. */
+  .chapters-sidebar {
+    display: block;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 100%;
+    box-sizing: border-box;
+    width: 14.5rem;
+    padding: 0.75rem 1rem;
+  }
+
+  /* Keep the chapter list in view while scrolling a long chapter. */
+  .chapters-sidebar > .chapter-list {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+  }
+
+  /* The list clips anything outside it, so draw focus outlines inside. */
+  .chapters-sidebar .chapter-list a:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .chapters-collapsed {
+    display: none;
+  }
+}
+
+.prev-next {
+  display: flex;
+  gap: 1rem;
+  margin: 2.5rem 0;
+}
+
+.prev-next a {
+  flex: 1;
+  font-weight: bold;
+}
+
+.prev-next span {
+  font-weight: normal;
+}
+
+.prev-next .next {
+  margin-left: auto;
+  text-align: right;
+}
