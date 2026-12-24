@@ -4,10 +4,29 @@ on: [push]
 
 jobs:
   test-linux:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
 
     steps:
       - uses: actions/checkout@v4
+
+      # ec treats a class as modified when its file mtime differs from the one
+      # stored in EIFGENs (equality, not "newer"), and checkout sets all mtimes
+      # to "now". So set mtime := f(git blob hash): same content -> same mtime
+      # in every run, changed content -> different mtime. The dates are not
+      # chronological, so only .e/.ecf files get them: make (Src/C, Clib) would
+      # see e.g. Jmakefile newer than Makefile.SH and fail.
+      # 7 hex digits keep the value below 2^31 (ec stores dates as INTEGER_32).
+      - name: Set mtimes of Eiffel sources from file content hashes
+        run: |
+          git ls-files -s -z -- '*.e' '*.ecf' | python3 -c '
+          import os, sys
+          for rec in sys.stdin.buffer.read().split(b"\0"):
+              if not rec: continue
+              meta, path = rec.split(b"\t", 1)
+              t = 1_000_000_000 + int(meta.split()[1][:7], 16)
+              try: os.utime(path, (t, t), follow_symlinks=False)
+              except FileNotFoundError: pass
+          '
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -44,19 +63,38 @@ jobs:
 
           echo "$ISE_EIFFEL/studio/spec/$ISE_PLATFORM/bin" >> "$GITHUB_PATH"
 
+      - name: Restore boogie cache
+        id: cache-boogie
+        uses: actions/cache/restore@v4
+        with:
+          path: boogie-bin
+          key: boogie-${{ runner.os }}-v2.11.1-net6.0-release
+
+      - name: Build boogie
+        if: steps.cache-boogie.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch v2.11.1 https://github.com/boogie-org/boogie.git
+          dotnet build -c Release boogie/Source/Boogie.sln
+
+          mkdir boogie-bin
+          cp -rp boogie/Source/BoogieDriver/bin/Release/net6.0/* boogie-bin/
+
+      # Saved explicitly: actions/cache saves only when the whole job succeeds
+      - name: Save boogie cache
+        if: steps.cache-boogie.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: boogie-bin
+          key: boogie-${{ runner.os }}-v2.11.1-net6.0-release
+
       - name: Install boogie
         run: |
-          git clone https://github.com/boogie-org/boogie.git
-          cd boogie
-          git checkout v2.11.1
-          dotnet build Source/Boogie.sln
-
           mkdir $ISE_EIFFEL/studio/tools/boogie
           mkdir $ISE_EIFFEL/studio/tools/autoproof
 
           cp -rp $AP/* $ISE_EIFFEL/studio/tools/autoproof
 
-          cp -rp Source/BoogieDriver/bin/Debug/net6.0/* $ISE_EIFFEL/studio/tools/boogie/
+          cp -rp boogie-bin/* $ISE_EIFFEL/studio/tools/boogie/
           mv $ISE_EIFFEL/studio/tools/boogie/BoogieDriver $ISE_EIFFEL/studio/tools/boogie/boogie
 
       - name: Install build dependencies
@@ -79,10 +117,55 @@ jobs:
           z3 -version
           echo "Using z3 version: $(z3 -version)" >> $GITHUB_STEP_SUMMARY
 
+      # The C build depends only on these sources: on a hit its outputs are unpacked
+      # instead (exact key only: make would trust stale objects of a partial match)
+      - name: Restore C build cache
+        id: cache-c
+        uses: actions/cache/restore@v4
+        with:
+          path: c-build.tar
+          key: c-build-${{ runner.os }}-es24.05-${{ hashFiles('research/compile_c.sh', 'Src/C/**', 'Src/C_library/**', 'Src/library/cURL/Clib/**', 'Src/library/net/Clib/**', 'Src/library/vision2/Clib/**', 'Src/library/mysql/Clib/**', 'Src/framework/dotnet/il_emitter/Clib/**', 'Src/framework/auto_test/Clib/**') }}
+
       - name: Compile C code
         run: |
-          cd research
-          ./compile_c.sh
+          # directories compile_c.sh writes to
+          dirs="Src/C Src/C_library Src/library/cURL Src/library/net Src/library/vision2
+                Src/library/mysql Src/framework/dotnet/il_emitter Src/framework/auto_test"
+          if [ -f c-build.tar ]; then
+            tar -xf c-build.tar
+          else
+            (cd research && ./compile_c.sh)
+            # on a fresh checkout all untracked files there are outputs of compile_c.sh
+            git ls-files -o -z -- $dirs | tar --null -T - -cf c-build.tar
+          fi
+
+          # compile_c.sh exits with 0 even when quick_configure fails, and ec then
+          # fails to link ecb without a clear error: check the libraries ec links with
+          missing=0
+          for lib in bench/lib{,mt,mtw,w}compiler.a ipc/ewb/lib{,mt,mtw,w}ewb.a \
+                     ipc/shared/lib{,mt}ipc.a platform/libplatform.a; do
+            if [ ! -f "$EIFFEL_SRC/C/$lib" ]; then
+              echo "::error title=Compile C code::$EIFFEL_SRC/C/$lib was not built"
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - name: Save C build cache
+        if: steps.cache-c.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: c-build.tar
+          key: ${{ steps.cache-c.outputs.cache-primary-key }}
+
+      - name: Restore EIFGENs cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            EIFGENs
+            research/extension/autoproof/test/precomp/EIFGENs
+          key: eifgens-${{ runner.os }}-es24.05-${{ github.run_id }}
+          restore-keys: eifgens-${{ runner.os }}-es24.05-
 
       - name: Build EVE ec
         id: build
@@ -97,248 +180,85 @@ jobs:
           $AP_EXE -config test_precomp.ecf -precompile -c_compile
           $AP_EXE -config test_precomp-safe.ecf -precompile -c_compile
 
+      # Saved before tests: AutoTest writes into EIFGENs/batch/Testing
+      - name: Save EIFGENs cache
+        if: ${{ !cancelled() && steps.build-precomp.conclusion == 'success' }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            EIFGENs
+            research/extension/autoproof/test/precomp/EIFGENs
+          key: eifgens-${{ runner.os }}-es24.05-${{ github.run_id }}
+
       - name: Run tests using AutoTest
         if: ${{ !cancelled() && steps.build-precomp.conclusion == 'success' }}
-        timeout-minutes: 10
         run: |
           # Avoid directory creation race condition by creating the dir manually
           # here (before running tests)
           mkdir -p EIFGENs/batch/Testing/execution/ap_test_examples_executions
 
-          ec -config $EXT/autoproof/autoproof.ecf -target batch -batch -tests |& tee test_out.txt
+          .github/scripts/run_autotest.sh ec -config $EXT/autoproof/autoproof.ecf -target batch
 
-          # check that actually nothing fails
-          grep -q "0 failing, 0 unresolved" test_out.txt
-          res=$?
+      # E2B tests run in background, in parallel with "Verify AP base":
+      # verification uses one core, the runner has four
+      - name: Start E2B tests in background
+        if: ${{ !cancelled() && steps.build-precomp.conclusion == 'success' }}
+        run: |
+          cd $AP/framework/eiffel2boogie/tests
+          (
+            # the step shell is "bash -e": a failing test run must not stop the subshell
+            set +e
 
-          echo "# EC -tests" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-          cat test_out.txt >> $GITHUB_STEP_SUMMARY
-          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+            date +%s > $RUNNER_TEMP/e2b_examples.start
+            python3 runtests.py \
+              --dir $(pwd)/examples \
+              --ec $AP_EXE \
+              --test-timeout 250 \
+              --ecf $(pwd)/tests.ecf > $RUNNER_TEMP/e2b_examples.txt 2>&1
+            code=$?
+            date +%s > $RUNNER_TEMP/e2b_examples.end
+            echo $code > $RUNNER_TEMP/e2b_examples.code
 
-          exit $res
+            date +%s > $RUNNER_TEMP/e2b_legacy.start
+            python3 runtests.py \
+              --dir $(pwd)/legacy \
+              --ec $AP_EXE \
+              --test-timeout 60 \
+              --ecf $(pwd)/tests.ecf > $RUNNER_TEMP/e2b_legacy.txt 2>&1
+            code=$?
+            date +%s > $RUNNER_TEMP/e2b_legacy.end
+            echo $code > $RUNNER_TEMP/e2b_legacy.code
+          ) < /dev/null > /dev/null 2>&1 &
+          echo $! > $RUNNER_TEMP/e2b.pid
+          echo "E2B tests started in background, pid $!"
 
       - name: Verify AP base
         if: ${{ !cancelled() && steps.build-precomp.conclusion == 'success' }}
         run: |
-          total=0
-          succeeded=0
-          failed=0
-          error=0
-          timeout=0
-          legacy_failed=0
-          legacy_names=(
-            v_array.e
-            v_array2.e
-            v_doubly_linkable.e
-            v_container.e
-            v_linked_queue_iterator.e
-            v_linked_stack_iterator.e
-            v_arrayed_list_iterator.e
-            v_doubly_linked_list_iterator.e
-            v_linked_list_iterator.e
-            v_hash_table_iterator.e
-            v_iterator.e
-            v_arrayed_list.e
-            v_doubly_linked_list.e
-            v_linked_list.e
-            v_list.e
-            v_hash_table.e
-            v_hash_lock.e
-            v_lock.e
-            v_lock_string.e
-            v_locker_string.e
-            any.e
-            arguments.e
-            arguments_32.e
-            array.e
-            fibonacci.e
-            primes.e
-            simple_array.e
-            simple_list.e
-            std_files.e
-            v_special.e
-            v_string.e
-            mml_map.e
-            mml_pair.e
-            mml_relation.e
-            mml_sequence.e
-          )
-
-          LEGACY_FILE="legacy.txt"
-          FAILED_FILE="failed.txt"
-          ERROR_FILE="error.txt"
-
-          base2dir="$AP/library/base"
-          base2cfg="$base2dir/base-scoop-safe.ecf"
-
-          mkdir base2test
-          cd base2test
-
-          echo "::group::Compile base"
-          $AP_EXE -config $base2cfg
-          echo "::endgroup::"
-
-          echo "# Verify AP Base" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-
-          OUTPUT_TABLE="_output_table_file_"
-
-          echo "<table><tr><th>Class</th><th>Verified?</th><th>Not ignored (not legacy)?</th><th>Time (sec)</th><th>AP output</th><th>Boogie output</th></tr>" \
-            >> $OUTPUT_TABLE
-
-
-          shopt -s globstar
-
-          for f in $base2dir/**/*.e
-          do
-            total=$(( $total+1 ))
-
-            echo "<tr><td>$(basename $f)</td>" >> $OUTPUT_TABLE
-            echo "::group::$(basename $f)"
-
-            rm -f EIFGENs/base-scoop-safe/Proofs/*
-
-            timestart=$(date +%s)
-            timeout -sKILL 120 \
-              $AP_EXE \
-              -config $base2cfg \
-              -autoproof $f |& tee ap.txt
-            timeout_code=${PIPESTATUS[0]}
-            echo "timeout_code=$timeout_code"
-
-            timeend=$(date +%s)
-
-            echo "::endgroup::"
-
-            if [[ "${legacy_names[@]}" =~ $(basename $f) ]]; then
-              is_legacy=1
-            else
-              is_legacy=0
-            fi
-
-            # 137 if COMMAND (or timeout itself) is sent the KILL (9) signal (128+9)
-            if (( timeout_code == 137 )); then
-              echo "  Timeout"
-              echo "<td>:alarm_clock:</td>" >> $OUTPUT_TABLE
-
-              if (( is_legacy == 0 )); then
-                timeout=$(( $timeout+1 ))
-              fi
-            else
-              if grep -q "AutoProof error." ap.txt; then
-                  echo "  Verification error"
-                  echo "<td>Error</td>" >> $OUTPUT_TABLE
-
-                  if (( is_legacy == 0 )); then
-                    error=$(( $error+1 ))
-                    echo $f >> $ERROR_FILE
-                  fi
-              else
-                if grep -q "Verification failed" ap.txt; then
-                  echo "  Failed"
-                  echo "<td>:x:</td>" >> $OUTPUT_TABLE
-
-                  if (( is_legacy == 0 )); then
-                    failed=$(( $failed+1 ))
-                    echo $f >> $FAILED_FILE
-                  fi
-                else
-                  if grep -q "Successfully verified" ap.txt; then
-                    echo "  Succeeded"
-                    echo "<td>:white_check_mark:</td>" >> $OUTPUT_TABLE
-
-                    if (( is_legacy == 0 )); then
-                      succeeded=$(( $succeeded+1 ))
-                    else
-                      echo $f >> $LEGACY_FILE
-                    fi
-                  else
-                    echo "  Execution error"
-                    echo "<td>Execution error</td>" >> $OUTPUT_TABLE
-
-                    if (( is_legacy == 0 )); then
-                      error=$(( $error+1 ))
-                      echo $f >> $ERROR_FILE
-                    fi
-                  fi
-                fi
-              fi
-            fi
-
-            if (( is_legacy == 0 )); then
-              echo "<td>:white_check_mark:</td>" >> $OUTPUT_TABLE
-            else
-              echo "<td></td>" >> $OUTPUT_TABLE
-            fi
-
-            echo "finished in $((timeend-timestart))"
-            echo "<td>$((timeend-timestart))</td>" >> $OUTPUT_TABLE
-
-            echo "<td><details><summary>AP output</summary>" >> $OUTPUT_TABLE
-            echo "" >> $OUTPUT_TABLE
-            echo "\`\`\`" >> $OUTPUT_TABLE
-            cat ap.txt >> $OUTPUT_TABLE
-            echo "\`\`\`" >> $OUTPUT_TABLE
-            echo "" >> $OUTPUT_TABLE
-            echo "</details></td>" >> $OUTPUT_TABLE
-
-            echo "<td><details><summary>Boogie output</summary>" >> $OUTPUT_TABLE
-            echo "" >> $OUTPUT_TABLE
-            echo "\`\`\`" >> $OUTPUT_TABLE
-
-            cat EIFGENs/base-safe-scoop/Proofs/output0.txt >> $OUTPUT_TABLE
-            echo "\`\`\`" >> $OUTPUT_TABLE
-            echo "</details></td>" >> $OUTPUT_TABLE
-
-            echo "</tr>" >> $OUTPUT_TABLE
-            rm ap.txt
-          done
-
-          echo "</table>" >> $OUTPUT_TABLE
-
-          echo "Total: $total, succeeded: $succeeded, failed: $failed, error: $error, timeout: $timeout"
-
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Total**: $total" >> $GITHUB_STEP_SUMMARY
-          echo "* :white_check_mark: verified $succeeded" >> $GITHUB_STEP_SUMMARY
-          echo "* :x: not verified $failed" >> $GITHUB_STEP_SUMMARY
-          echo "* :alarm_clock: timed out $timeout" >> $GITHUB_STEP_SUMMARY
-          echo "* Error $error" >> $GITHUB_STEP_SUMMARY
-
-          cat $OUTPUT_TABLE >> $GITHUB_STEP_SUMMARY
-
-          if (( failed > 0 )) || (( error > 0 )); then
-            if [ -f $FAILED_FILE ]; then
-              echo "Failed files:"
-              cat $FAILED_FILE
-            fi
-            if [ -f $ERROR_FILE ]; then
-              echo "Errored files:"
-              cat $ERROR_FILE
-            fi
-
-            exit 1
-          fi
-          if [ -f $LEGACY_FILE ]; then
-            echo "Legacy files verified. Remove them from legacy list!"
-            cat $LEGACY_FILE
-            exit 1
-          fi
+          python3 .github/scripts/verify_ap_base.py \
+            --ec $AP_EXE \
+            --config $AP/library/base/base-scoop-safe.ecf \
+            --workers 2
 
       - name: Run python tests which should pass
         if: ${{ !cancelled() && steps.build-precomp.conclusion == 'success' }}
+        timeout-minutes: 30
         run: |
-          cd $AP/framework/eiffel2boogie/tests
-          python3 runtests.py \
-            --dir $(pwd)/examples \
-            --ec $AP_EXE \
-            --test-timeout 250 \
-            --ecf $(pwd)/tests.ecf | tee tests.txt
-
-          # python is piped, so take its status from PIPESTATUS
-          res=${PIPESTATUS[0]}
+          # started in background by "Start E2B tests in background"
+          waitstart=$(date +%s)
+          pid=$(cat $RUNNER_TEMP/e2b.pid)
+          while [ ! -f $RUNNER_TEMP/e2b_examples.code ]; do
+            # fail fast if the background process was killed (e.g. at the end of its step)
+            if ! kill -0 $pid 2>/dev/null && [ ! -f $RUNNER_TEMP/e2b_examples.code ]; then
+              echo "::error::E2B background process $pid is gone without a result"
+              exit 1
+            fi
+            sleep 5
+          done
+          echo "E2B examples: ran $(( $(cat $RUNNER_TEMP/e2b_examples.end) - $(cat $RUNNER_TEMP/e2b_examples.start) ))s, this step waited $(( $(date +%s) - waitstart ))s"
+          cp $RUNNER_TEMP/e2b_examples.txt tests.txt
+          cat tests.txt
+          res=$(cat $RUNNER_TEMP/e2b_examples.code)
 
           echo "# E2B Tests which should pass" >> $GITHUB_STEP_SUMMARY
           tail -n 1 tests.txt >> $GITHUB_STEP_SUMMARY
@@ -352,16 +272,23 @@ jobs:
 
       - name: Run ignored legacy python tests, none should pass
         if: ${{ !cancelled() && steps.build-precomp.conclusion == 'success' }}
+        timeout-minutes: 30
         run: |
-          cd $AP/framework/eiffel2boogie/tests
-          python3 runtests.py \
-            --dir $(pwd)/legacy \
-            --ec $AP_EXE \
-            --test-timeout 180 \
-            --ecf $(pwd)/tests.ecf | tee tests.txt
-
-          # python is piped, so take its status from PIPESTATUS
-          res=${PIPESTATUS[0]}
+          # started in background by "Start E2B tests in background"
+          waitstart=$(date +%s)
+          pid=$(cat $RUNNER_TEMP/e2b.pid)
+          while [ ! -f $RUNNER_TEMP/e2b_legacy.code ]; do
+            # fail fast if the background process was killed (e.g. at the end of its step)
+            if ! kill -0 $pid 2>/dev/null && [ ! -f $RUNNER_TEMP/e2b_legacy.code ]; then
+              echo "::error::E2B background process $pid is gone without a result"
+              exit 1
+            fi
+            sleep 5
+          done
+          echo "E2B legacy: ran $(( $(cat $RUNNER_TEMP/e2b_legacy.end) - $(cat $RUNNER_TEMP/e2b_legacy.start) ))s, this step waited $(( $(date +%s) - waitstart ))s"
+          cp $RUNNER_TEMP/e2b_legacy.txt tests.txt
+          cat tests.txt
+          res=$(cat $RUNNER_TEMP/e2b_legacy.code)
 
           echo "# E2B LEGACY Tests which should fail" >> $GITHUB_STEP_SUMMARY
           tail -n 1 tests.txt >> $GITHUB_STEP_SUMMARY
